@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connected Papers ローカル版</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#fff;--bg2:#f5f5f3;--text:#1a1a18;--text2:#6b6b68;--text3:#999994;--border:rgba(0,0,0,0.12);--border2:rgba(0,0,0,0.22);--radius:8px;--radius-lg:12px;--purple:#534AB7;--purple-dark:#3C3489;--purple-light:#EEEDFE;--purple-text:#534AB7;--coral-light:#FAECE7;--coral-text:#993C1D;--teal-light:#E1F5EE;--teal-text:#0F6E56;--amber-light:#FAEEDA;--amber-text:#854F0B;--green-light:#EAF3DE;--green-text:#3B6D11}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1c1a;--bg2:#252522;--text:#e8e8e4;--text2:#9e9e9a;--text3:#666662;--border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.2);--purple-light:#26215C;--purple-text:#AFA9EC;--coral-light:#4A1B0C;--coral-text:#F0997B;--teal-light:#04342C;--teal-text:#5DCAA5;--amber-light:#412402;--amber-text:#EF9F27;--green-light:#173404;--green-text:#97C459}}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:0 16px;height:52px;display:flex;align-items:center;gap:10px;border-bottom:0.5px solid var(--border);flex-shrink:0}
+header h1{font-size:15px;font-weight:500;white-space:nowrap}
+header h1 span{color:var(--purple)}
+#query{flex:1;height:34px;padding:0 12px;border:0.5px solid var(--border2);border-radius:20px;background:var(--bg2);color:var(--text);font-size:13px;outline:none}
+#query:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(83,74,183,0.12)}
+#query:disabled{opacity:0.5}
+#searchBtn{height:34px;padding:0 16px;border:none;border-radius:20px;background:var(--purple);color:#fff;font-size:13px;cursor:pointer;font-weight:500;white-space:nowrap}
+#searchBtn:hover{background:var(--purple-dark)}
+#searchBtn:disabled{opacity:0.5;cursor:not-allowed}
+#clearCacheBtn{height:28px;padding:0 10px;border:0.5px solid var(--border2);border-radius:6px;background:none;color:var(--text3);font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0}
+#clearCacheBtn:hover{background:var(--bg2);color:var(--text2)}
+.cache-info{font-size:11px;color:var(--text3);white-space:nowrap;flex-shrink:0}
+.main{display:flex;flex:1;overflow:hidden}
+.graph-wrap{flex:1;position:relative;overflow:hidden}
+#graph{width:100%;height:100%}
+.status-bar{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--bg);border:0.5px solid var(--border);border-radius:20px;padding:5px 16px;font-size:12px;color:var(--text2);pointer-events:none;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,0.08);max-width:85%;overflow:hidden;text-overflow:ellipsis}
+.tooltip-box{position:absolute;background:var(--bg);border:0.5px solid var(--border2);border-radius:var(--radius);padding:8px 10px;font-size:11px;pointer-events:none;max-width:230px;line-height:1.55;color:var(--text);display:none;z-index:10;box-shadow:0 2px 12px rgba(0,0,0,0.12)}
+.legend{position:absolute;bottom:16px;left:16px;background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:10px 14px;font-size:11px;color:var(--text2)}
+.lr{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.lr:last-child{margin-bottom:0}
+.ld{border-radius:50%;flex-shrink:0}
+.le{height:0;width:22px;flex-shrink:0}
+.ldiv{border-top:0.5px solid var(--border);margin:6px 0}
+.ln{font-size:10px;color:var(--text3);margin-bottom:3px}
+.panel{width:300px;border-left:0.5px solid var(--border);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.panel-empty{color:var(--text3);font-size:13px;line-height:1.7}
+.badge{font-size:11px;padding:2px 8px;border-radius:4px;display:inline-block;margin-bottom:6px;font-weight:500}
+.bs{background:var(--purple-light);color:var(--purple-text)}
+.bc{background:var(--coral-light);color:var(--coral-text)}
+.br{background:var(--teal-light);color:var(--teal-text)}
+.b2{background:var(--amber-light);color:var(--amber-text)}
+.bcache{background:var(--green-light);color:var(--green-text);font-size:10px;padding:1px 6px;vertical-align:middle;margin-left:4px}
+.paper-title{font-size:14px;font-weight:500;line-height:1.5;color:var(--text)}
+.paper-authors{font-size:12px;color:var(--text2);margin-top:4px;line-height:1.55}
+.stat-row{display:flex;gap:8px;margin-top:6px}
+.stat{background:var(--bg2);border-radius:var(--radius);padding:6px 10px;font-size:11px;color:var(--text2)}
+.stat strong{font-size:15px;font-weight:500;color:var(--text);display:block;margin-bottom:1px}
+.abst{font-size:12px;color:var(--text2);line-height:1.7;border-top:0.5px solid var(--border);padding-top:10px}
+.ext-link{font-size:12px;color:var(--purple);text-decoration:none;display:inline-block;margin-top:4px}
+.ext-link:hover{text-decoration:underline}
+.search-results{display:flex;flex-direction:column;gap:6px}
+.sri{padding:9px 11px;border:0.5px solid var(--border);border-radius:var(--radius);cursor:pointer}
+.sri:hover{background:var(--bg2)}
+.sri p{font-size:12px;font-weight:500;line-height:1.4;color:var(--text);margin-bottom:3px}
+.sri span{font-size:11px;color:var(--text2)}
+.ph{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
+.err{background:var(--coral-light);color:var(--coral-text);border-radius:var(--radius);padding:10px 12px;font-size:12px;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Connected</span> Papers</h1>
+  <input type="text" id="query" placeholder="論文タイトル、DOI (10.xxx/...)、arXiv ID を入力して Enter" />
+  <button id="searchBtn" onclick="doSearch()">検索</button>
+  <span class="cache-info" id="cacheInfo"></span>
+  <button id="clearCacheBtn" onclick="clearCache()">キャッシュ削除</button>
+</header>
+<div class="main">
+  <div class="graph-wrap">
+    <svg id="graph"></svg>
+    <div class="status-bar" id="status">論文を検索してグラフを生成</div>
+    <div class="tooltip-box" id="tooltip"></div>
+    <div class="legend">
+      <div class="lr"><div class="ld" style="background:#534AB7;width:14px;height:14px;border:2px solid #3C3489"></div>起点論文</div>
+      <div class="lr"><div class="ld" style="background:#1D9E75;width:10px;height:10px"></div>参考文献（下流）</div>
+      <div class="lr"><div class="ld" style="background:#D85A30;width:10px;height:10px"></div>引用元（上流）</div>
+      <div class="lr"><div class="ld" style="background:#BA7517;width:8px;height:8px"></div>2次参考文献</div>
+      <div class="ldiv"></div>
+      <div class="lr"><div class="le" style="border-top:1.5px solid #534AB7;opacity:0.5"></div>直接引用</div>
+      <div class="lr"><div class="le" style="border-top:1.5px dashed #888780;opacity:0.45"></div>共引用類似度</div>
+      <div class="ldiv"></div>
+      <div class="ln">ノードサイズ = 引用数</div>
+      <div class="ln">色（緑→橙）= 古→新</div>
+    </div>
+  </div>
+  <div class="panel" id="panel">
+    <p class="panel-empty">論文を検索するとグラフが生成されます。<br><br>使い方：<br>・論文タイトル<br>・DOI（例：10.1016/j.jtbi.2023.111683）<br>・arXiv ID（例：1706.03762）<br><br>ノードをクリックで詳細表示。<br>ドラッグでノード移動、スクロールでズーム。<br><br>取得した論文は7日間キャッシュされます。</p>
+  </div>
+</div>
+<script>
+const OA='https://api.openalex.org';
+const MAILTO='connected-papers-local@example.com';
+const CP='cp3_';
+const EXP=7*24*60*60*1000;
+let svg,g,sim,busy=false;
+const $=id=>document.getElementById(id);
+const setStatus=msg=>$('status').textContent=msg;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function cacheGet(id){try{const r=localStorage.getItem(CP+id);if(!r)return null;const{data,ts}=JSON.parse(r);if(Date.now()-ts>EXP){localStorage.removeItem(CP+id);return null}return data}catch{return null}}
+function cacheSet(id,data){try{localStorage.setItem(CP+id,JSON.stringify({data,ts:Date.now()}))}catch{}}
+function updateCacheInfo(){try{let c=0;for(let k of Object.keys(localStorage))if(k.startsWith(CP))c++;$('cacheInfo').textContent=c>0?'キャッシュ: '+c+'件':''}catch{}}
+function clearCache(){try{Object.keys(localStorage).filter(k=>k.startsWith(CP)).forEach(k=>localStorage.removeItem(k));updateCacheInfo();setStatus('キャッシュを削除しました')}catch{}}
+
+function invertedToText(inv){if(!inv)return'';const w=[];for(const[word,pos]of Object.entries(inv))for(const p of pos)w[p]=word;return w.filter(Boolean).join(' ')}
+
+function normalizeWork(w){
+  if(!w||!w.id)return null;
+  const id=w.id.replace('https://openalex.org/','');
+  return{paperId:id,oaId:id,doi:w.doi?w.doi.replace('https://doi.org/',''):null,title:w.title||'不明',year:w.publication_year||null,citationCount:w.cited_by_count||0,authors:(w.authorships||[]).map(a=>({name:a.author?.display_name||''})),abstract:invertedToText(w.abstract_inverted_index),referenceIds:(w.referenced_works||[]).map(r=>r.replace('https://openalex.org/',''))}
+}
+
+const SELECT='id,doi,title,publication_year,cited_by_count,authorships,abstract_inverted_index,referenced_works';
+
+async function fetchWork(id){
+  const cid='w_'+id.replace(/[^a-zA-Z0-9]/g,'_');
+  const cached=cacheGet(cid);if(cached)return{...cached,_cached:true};
+  try{
+    const r=await fetch(`${OA}/works/${encodeURIComponent(id)}?select=${SELECT}&mailto=${MAILTO}`);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const w=await r.json();const n=normalizeWork(w);
+    if(n)cacheSet(cid,n);return n;
+  }catch(e){console.warn('fetchWork',id,e.message);return null}
+}
+
+async function fetchWorks(ids){
+  if(!ids.length)return[];
+  const results=[];const toFetch=[];
+  for(const id of ids){const cid='w_'+id.replace(/[^a-zA-Z0-9]/g,'_');const c=cacheGet(cid);if(c)results.push({...c,_cached:true});else toFetch.push(id)}
+  for(let i=0;i<toFetch.length;i+=50){
+    if(i>0)await sleep(150);
+    const chunk=toFetch.slice(i,i+50);
+    try{
+      const filter=chunk.map(id=>'openalex:'+id).join('|');
+      const r=await fetch(`${OA}/works?filter=${filter}&select=${SELECT}&per_page=50&mailto=${MAILTO}`);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const data=await r.json();
+      for(const w of(data.results||[])){const n=normalizeWork(w);if(n){cacheSet('w_'+n.paperId.replace(/[^a-zA-Z0-9]/g,'_'),n);results.push(n)}}
+    }catch(e){console.warn('fetchWorks chunk',e.message)}
+  }
+  return results;
+}
+
+async function fetchCitations(oaId,limit=15){
+  try{
+    const r=await fetch(`${OA}/works?filter=cites:${oaId}&select=${SELECT}&sort=cited_by_count:desc&per_page=${limit}&mailto=${MAILTO}`);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const data=await r.json();
+    return(data.results||[]).map(normalizeWork).filter(Boolean);
+  }catch(e){console.warn('fetchCitations',e.message);return[]}
+}
+
+async function searchPapers(query){
+  const r=await fetch(`${OA}/works?search=${encodeURIComponent(query)}&select=id,doi,title,publication_year,cited_by_count,authorships&per_page=7&mailto=${MAILTO}`);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const data=await r.json();
+  return(data.results||[]).map(normalizeWork).filter(Boolean);
+}
+
+function parseSeedId(q){
+  q=q.trim();
+  const doiUrl=q.match(/doi\.org\/(.+)/i);if(doiUrl)return'https://doi.org/'+doiUrl[1];
+  if(/^10\.\d{4,}\//.test(q))return'https://doi.org/'+q;
+  const arxivUrl=q.match(/arxiv\.org\/abs\/([0-9]{4}\.[0-9]+)/i);if(arxivUrl)return'arXiv:'+arxivUrl[1];
+  if(/^[0-9]{4}\.[0-9]+/.test(q))return'arXiv:'+q;
+  if(/^arXiv:/i.test(q))return q;
+  return null;
+}
+
+function setBusy(b){busy=b;$('searchBtn').disabled=b;$('query').disabled=b}
+function showError(msg){$('panel').innerHTML='<div class="err">'+msg+'</div>';setStatus('エラーが発生しました')}
+
+function initSVG(){
+  if(sim){sim.stop();sim=null}
+  const el=$('graph');const w=el.clientWidth||700,h=el.clientHeight||600;
+  svg=d3.select('#graph');svg.selectAll('*').remove();
+  const defs=svg.append('defs');
+  [['ref','#534AB7'],['cite','#D85A30']].forEach(([t,c])=>{
+    defs.append('marker').attr('id','arr-'+t).attr('viewBox','0 -4 8 8').attr('refX',24).attr('refY',0).attr('markerWidth',4).attr('markerHeight',4).attr('orient','auto')
+      .append('path').attr('d','M0,-4L8,0L0,4').attr('fill',c).attr('opacity',0.5)
+  });
+  svg.call(d3.zoom().scaleExtent([0.08,6]).on('zoom',e=>g.attr('transform',e.transform)));
+  g=svg.append('g');return{w,h}
+}
+
+async function doSearch(){
+  if(busy)return;
+  const q=$('query').value.trim();if(!q)return;
+  setBusy(true);const{w,h}=initSVG();setStatus('検索中…');$('panel').innerHTML='';
+  try{
+    const sid=parseSeedId(q);
+    if(sid){const work=await fetchWork(sid);if(!work){showError('論文が見つかりませんでした。DOI・arXiv IDを確認してください。');return}await buildGraph(work,w,h)}
+    else{setStatus('タイトル検索中…');const results=await searchPapers(q);if(!results.length){setStatus('論文が見つかりませんでした');return}if(results.length===1)await buildGraph(results[0],w,h);else showSearchResults(results,w,h)}
+  }catch(e){showError('<strong>エラーが発生しました</strong><br>'+e.message);console.error(e)}
+  finally{setBusy(false);updateCacheInfo()}
+}
+
+function showSearchResults(papers,w,h){
+  setStatus('論文を選択してください');
+  $('panel').innerHTML='<p class="ph">検索結果 — クリックで選択</p>';
+  const list=document.createElement('div');list.className='search-results';
+  papers.forEach(p=>{
+    const div=document.createElement('div');div.className='sri';
+    const auth=(p.authors||[]).slice(0,3).map(a=>a.name).join(', ');
+    div.innerHTML='<p>'+p.title+'</p><span>'+auth+' · '+(p.year||'?')+' · 引用 '+p.citationCount.toLocaleString()+'</span>';
+    div.onclick=()=>{initSVG();buildGraph(p,w,h)};list.appendChild(div)
+  });
+  $('panel').appendChild(list)
+}
+
+function jaccard(a,b){if(!a?.size||!b?.size)return 0;let n=0;a.forEach(id=>{if(b.has(id))n++});return n/(a.size+b.size-n)}
+const rNode=d=>d.isSeed?22:d.isRef2?Math.max(5,Math.min(10,5+Math.sqrt(d.citationCount||0)*0.5)):Math.max(7,Math.min(18,7+Math.sqrt(d.citationCount||0)*0.85));
+const colorNode=d=>{if(d.isSeed)return'#534AB7';if(d.isCiter)return'#D85A30';if(d.isRef2)return'#BA7517';const t=Math.max(0,Math.min(1,((d.year||2000)-1990)/33));return`rgb(${Math.round(29+t*157)},${Math.round(158-t*41)},${Math.round(117-t*94)})`};
+
+async function buildGraph(seed,w,h){
+  const nodeMap={},links={},refSetMap={};let cachedCount=0;
+  const addLink=(s,t,type,weight)=>{const k=s+'|'+t;if(!links[k])links[k]={source:s,target:t,type,weight}};
+  seed.isSeed=true;nodeMap[seed.paperId]=seed;if(seed._cached)cachedCount++;
+  const refIds=(seed.referenceIds||[]).slice(0,25);
+  refSetMap[seed.paperId]=new Set(refIds);
+
+  setStatus('参考文献 '+refIds.length+' 件を取得中…');
+  const refWorks=await fetchWorks(refIds);
+  refWorks.forEach(p=>{if(!p)return;if(p._cached)cachedCount++;nodeMap[p.paperId]={...p};addLink(seed.paperId,p.paperId,'ref');refSetMap[p.paperId]=new Set(p.referenceIds||[])});
+
+  setStatus('引用元を取得中…');
+  const citWorks=await fetchCitations(seed.oaId,15);
+  citWorks.forEach(p=>{if(!p)return;if(p._cached)cachedCount++;if(!nodeMap[p.paperId])nodeMap[p.paperId]={...p,isCiter:true};addLink(p.paperId,seed.paperId,'cite');refSetMap[p.paperId]=new Set(p.referenceIds||[])});
+
+  const existingIds=new Set(Object.keys(nodeMap));const counter={};
+  Object.entries(refSetMap).forEach(([pid,set])=>{if(pid===seed.paperId)return;set.forEach(id=>{if(!existingIds.has(id))counter[id]=(counter[id]||0)+1})});
+  const ref2Ids=Object.entries(counter).filter(([,c])=>c>=3).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([id])=>id);
+
+  if(ref2Ids.length>0){
+    setStatus('2次参考文献 '+ref2Ids.length+' 件を取得中…');
+    const ref2Works=await fetchWorks(ref2Ids);
+    ref2Works.forEach(p=>{if(!p)return;if(p._cached)cachedCount++;nodeMap[p.paperId]={...p,isRef2:true};refSetMap[p.paperId]=new Set(p.referenceIds||[])});
+  }
+
+  setStatus('ノード間の類似度を計算中…');
+  const allIds=Object.keys(nodeMap);
+  for(let i=0;i<allIds.length;i++){for(let j=i+1;j<allIds.length;j++){
+    const a=allIds[i],b=allIds[j];if(a===seed.paperId||b===seed.paperId)continue;
+    if(links[a+'|'+b]||links[b+'|'+a])continue;
+    const sim=jaccard(refSetMap[a],refSetMap[b]);
+    const bib=refSetMap[a]?.has(b)||refSetMap[b]?.has(a);
+    if(sim>0.05||bib)addLink(a,b,'similar',sim);
+  }}
+
+  const nodes=Object.values(nodeMap);const linkArr=Object.values(links);
+  const nDir=linkArr.filter(l=>l.type!=='similar').length;const nSim=linkArr.filter(l=>l.type==='similar').length;
+  setStatus(nodes.length+' 論文 · 直接引用 '+nDir+' · 類似 '+nSim+(cachedCount?' · キャッシュ '+cachedCount+'件':''));
+  render(nodes,linkArr,w,h);showDetail(nodeMap[seed.paperId]);updateCacheInfo();
+}
+
+function render(nodes,links,w,h){
+  const byId={};nodes.forEach(n=>{byId[n.paperId]=n});
+  const rLinks=links.map(l=>({...l,source:typeof l.source==='object'?l.source.paperId:l.source,target:typeof l.target==='object'?l.target.paperId:l.target})).filter(l=>byId[l.source]&&byId[l.target]);
+  const simLinks=rLinks.filter(l=>l.type==='similar');const dirLinks=rLinks.filter(l=>l.type!=='similar');
+
+  g.append('g').selectAll('line').data(simLinks).enter().append('line')
+    .attr('stroke','#888780').attr('stroke-width',d=>0.4+Math.min((d.weight||0)*5,2.5)).attr('stroke-opacity',d=>0.1+Math.min((d.weight||0)*2,0.3)).attr('stroke-dasharray','3,3');
+  g.append('g').selectAll('line').data(dirLinks).enter().append('line')
+    .attr('stroke',d=>d.type==='ref'?'#534AB7':'#D85A30').attr('stroke-width',1.3).attr('stroke-opacity',0.5).attr('marker-end',d=>'url(#arr-'+d.type+')');
+
+  const nodeSel=g.append('g').selectAll('g.node').data(nodes).enter().append('g').attr('class','node').attr('cursor','pointer')
+    .on('click',(e,d)=>showDetail(d))
+    .on('mouseover',(e,d)=>{
+      const tt=$('tooltip');const auth=(d.authors||[]).slice(0,3).map(a=>a.name).join(', ');
+      tt.innerHTML='<strong style="font-size:12px;line-height:1.4;display:block;margin-bottom:3px;">'+(d.title||'').slice(0,90)+((d.title||'').length>90?'…':'')+'</strong>'+auth+'<br>'+(d.year||'?')+' · 引用数 '+(d.citationCount||0).toLocaleString()+(d._cached?' · キャッシュ済':'');
+      tt.style.display='block';
+      const rect=$('graph').getBoundingClientRect();let tx=e.clientX-rect.left+14,ty=e.clientY-rect.top-14;
+      if(tx+240>rect.width)tx-=250;if(ty<0)ty=0;tt.style.left=tx+'px';tt.style.top=ty+'px';
+    })
+    .on('mouseout',()=>{$('tooltip').style.display='none'})
+    .call(d3.drag()
+      .on('start',(e,d)=>{if(!e.active)sim.alphaTarget(0.3).restart();d.fx=d.x;d.fy=d.y})
+      .on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y})
+      .on('end',(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null}));
+
+  nodeSel.append('circle').attr('r',rNode).attr('fill',colorNode).attr('fill-opacity',d=>d.isRef2?0.55:0.92).attr('stroke',d=>d.isSeed?'#3C3489':'none').attr('stroke-width',2.5);
+  nodeSel.filter(d=>d._cached&&!d.isSeed).append('circle').attr('r',d=>rNode(d)+2).attr('fill','none').attr('stroke','#639922').attr('stroke-width',1).attr('stroke-opacity',0.4).attr('stroke-dasharray','2,2');
+  nodeSel.filter(d=>!d.isRef2).append('text').text(d=>{const t=d.title||'';return t.length>18?t.slice(0,18)+'…':t}).attr('font-size','8.5px').attr('fill','var(--text2)').attr('text-anchor','middle').attr('dy',d=>rNode(d)+11).style('pointer-events','none');
+  nodeSel.filter(d=>!d.isRef2).append('text').text(d=>d.year||'').attr('font-size','7px').attr('fill','var(--text3)').attr('text-anchor','middle').attr('dy',d=>rNode(d)+21).style('pointer-events','none');
+
+  sim=d3.forceSimulation(nodes)
+    .force('link',d3.forceLink(rLinks).id(d=>d.paperId).distance(d=>d.type==='similar'?70:d.type==='ref'?130:140).strength(d=>d.type==='similar'?Math.max(0.05,(d.weight||0)*1.2):0.5))
+    .force('charge',d3.forceManyBody().strength(d=>d.isRef2?-80:-280))
+    .force('center',d3.forceCenter(w/2,h/2))
+    .force('collision',d3.forceCollide().radius(d=>rNode(d)+8))
+    .on('tick',()=>{
+      g.selectAll('line').attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+      nodeSel.attr('transform',d=>'translate('+d.x+','+d.y+')');
+    });
+}
+
+function showDetail(d){
+  let badge='';
+  if(d.isSeed)badge='<span class="badge bs">起点論文</span>';
+  else if(d.isCiter)badge='<span class="badge bc">引用元（上流）</span>';
+  else if(d.isRef2)badge='<span class="badge b2">2次参考文献</span>';
+  else badge='<span class="badge br">参考文献（下流）</span>';
+  if(d._cached)badge+='<span class="badge bcache">キャッシュ済</span>';
+  const authors=(d.authors||[]).map(a=>a.name).join(', ')||'著者不明';
+  const abstract=d.abstract?'<p class="abst">'+d.abstract.slice(0,800)+(d.abstract.length>800?'…':'')+'</p>':'<p class="abst" style="color:var(--text3)">アブストラクトなし</p>';
+  const doiLink=d.doi?'<a class="ext-link" href="https://doi.org/'+d.doi+'" target="_blank">DOI で開く →</a><br>':'';
+  $('panel').innerHTML=badge+'<p class="paper-title">'+d.title+'</p><p class="paper-authors">'+authors+'</p><div class="stat-row"><div class="stat"><strong>'+(d.year||'—')+'</strong>出版年</div><div class="stat"><strong>'+(d.citationCount||0).toLocaleString()+'</strong>引用数</div></div>'+abstract+doiLink+'<a class="ext-link" href="https://openalex.org/'+d.oaId+'" target="_blank">OpenAlex で開く →</a>';
+}
+
+$('query').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
+initSVG();updateCacheInfo();
+</script>
+</body>
+</html>
